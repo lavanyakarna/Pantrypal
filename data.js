@@ -287,6 +287,8 @@ const SORTED_PHOTO_KEYS = Object.keys(ITEM_PHOTOS).sort((a, b) => b.length - a.l
 /* Resolve the best photo for a name, falling back to its category. */
 function photoFor(name, categoryId) {
   const n = String(name || '').toLowerCase();
+  const real = (typeof trustedPhoto === 'function') ? trustedPhoto(n) : '';
+  if (real) return real;
   for (const key of SORTED_PHOTO_KEYS) {
     if (n.includes(key)) return ITEM_PHOTOS[key];
   }

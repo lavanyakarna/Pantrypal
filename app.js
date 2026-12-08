@@ -124,10 +124,28 @@ function shopText(key) {
   const pack = SHOP_TEXT[state.lang] || SHOP_TEXT.en;
   return pack[key] || SHOP_TEXT.en[key];
 }
-function priceOf(item) {
-  const match = CATALOG.find(p => p.name.toLowerCase().includes(item.name));
-  return match ? match.price * (item.qty || 1) : 0;
+const UNIT_BASE = { g:['mass',1], kg:['mass',1000], ml:['vol',1], L:['vol',1000], dozen:['count',12], pc:['count',1] };
+
+function packOf(productName) {
+  const m = String(productName).match(/(?:(\d+)\s*x\s*)?(\d+(?:\.\d+)?)\s*(kg|g|ml|l|dozen|pc)\b/i);
+  if (!m) return null;
+  const unit = m[3].toLowerCase() === 'l' ? 'L' : m[3].toLowerCase();
+  const [kind, mult] = UNIT_BASE[unit];
+  return { kind, base: Number(m[1] || 1) * Number(m[2]) * mult };
 }
+
+function lineCost(item) {
+  const match = CATALOG.find(p => p.name.toLowerCase().includes(item.name));
+  if (!match) return 0;
+  const qty = item.qty || 1;
+  const pack = packOf(match.name);
+  const u = item.unit && UNIT_BASE[item.unit];
+  if (u && pack && u[0] === pack.kind) return match.price * (qty * u[1]) / pack.base;
+  if (!item.unit && pack && pack.kind === 'count' && pack.base === 12) return match.price / 12 * qty;
+  return match.price * (u ? 1 : qty);
+}
+
+function priceOf(item) { return Math.round(lineCost(item)); }
 
 function catVars(node_, categoryId) {
   const c = CATEGORIES[categoryId] ? categoryId : DEFAULT_CATEGORY;
@@ -339,12 +357,7 @@ function topFavorites(n = 8) {
    RENDER — list
    ============================================================ */
 function estimateTotal() {
-  let total = 0;
-  state.items.forEach(item => {
-    const match = CATALOG.find(p => p.name.toLowerCase().includes(item.name));
-    if (match) total += match.price * (item.qty || 1);
-  });
-  return Math.round(total);
+  return Math.round(state.items.reduce((sum, i) => sum + lineCost(i), 0));
 }
 
 function svgNS(d, size = 14) {
